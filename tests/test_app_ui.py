@@ -13,64 +13,62 @@ def _app():
     return at
 
 
-def test_app_loads():
-    at = _app()
-    assert len(at.tabs) == 4
-
-
 def _no_dns(at):
     for t in at.toggle:
         if "DNS" in t.label:
             t.set_value(False)
 
 
-def test_url_flow_high_and_low():
-    at = _app()
-    _no_dns(at)
-    at.text_input(key="url_in").set_value("http://sbi-kyc-update.verify-secure.top/login")
-    at.button(key="go_url").click().run()
+def _check(at, text):
+    at.text_area(key="q_in").set_value(text)
+    at.button(key="go").click().run()
     assert not at.exception
-    assert "HIGH RISK" in " ".join(m.value for m in at.markdown)
-    at.text_input(key="url_in").set_value("https://www.wikipedia.org/")
-    at.button(key="go_url").click().run()
-    assert "LOW-RISK INDICATORS" in " ".join(m.value for m in at.markdown)
+    return " ".join(m.value for m in at.markdown)
 
 
-def test_invalid_url_shows_error():
+def test_app_loads_with_scenarios():
     at = _app()
-    at.text_input(key="url_in").set_value("javascript:alert(1)")
-    at.button(key="go_url").click().run()
-    assert not at.exception and at.error and "Unsupported scheme" in at.error[0].value
+    assert any("Digital arrest" in b.label for b in at.button)
+    assert len(at.tabs) == 0
 
 
-def test_message_flow_and_empty_input():
+def test_link_high_and_low():
+    at = _app(); _no_dns(at)
+    assert "HIGH RISK" in _check(at, "http://sbi-kyc-update.verify-secure.top/login")
+    assert "LOW-RISK INDICATORS" in _check(at, "https://www.wikipedia.org/")
+
+
+def test_message_high_and_genuine_otp_low():
+    at = _app(); _no_dns(at)
+    assert "HIGH RISK" in _check(at, "Dear customer your account will be blocked today. Update KYC now and share OTP")
+    assert "LOW-RISK INDICATORS" in _check(at, "Your OTP is 482913 for your transaction of Rs 1,250. Do not share it with anyone. - HDFC Bank")
+
+
+def test_upi_autodetected():
     at = _app()
-    _no_dns(at)
-    at.text_area(key="msg_in").set_value("Dear customer your account will be blocked today. Update KYC now and share OTP")
-    at.button(key="go_msg").click().run()
-    assert not at.exception and "HIGH RISK" in " ".join(m.value for m in at.markdown)
-    at.text_area(key="msg_in").set_value("")
-    at.button(key="go_msg").click().run()
-    assert at.error
+    txt = _check(at, "upi://pay?pa=sbi.refund.desk@ybl&pn=SBI%20Refund%20Dept&am=4999")
+    assert "HIGH RISK" in txt and "Detected: UPI" in txt
+
+
+def test_empty_input_shows_error():
+    at = _app()
+    at.text_area(key="q_in").set_value("")
+    at.button(key="go").click().run()
+    assert not at.exception and at.error
+
+
+def test_scenario_button_fills_input():
+    at = _app()
+    next(b for b in at.button if "Digital arrest" in b.label).click().run()
+    assert "CBI" in at.text_area(key="q_in").value
 
 
 def test_rate_limit_message():
-    at = _app()
-    _no_dns(at)
+    at = _app(); _no_dns(at)
     for _ in range(16):
-        at.text_input(key="url_in").set_value("https://example.com")
-        at.button(key="go_url").click().run()
+        at.text_area(key="q_in").set_value("https://example.com")
+        at.button(key="go").click().run()
     assert at.error and "Rate limit" in at.error[0].value
-
-
-def test_upi_tab_flow():
-    at = _app()
-    at.text_input(key="upi_in").set_value("upi://pay?pa=sbi.refund.desk@ybl&pn=SBI%20Refund%20Dept&am=4999")
-    at.button(key="go_upi").click().run()
-    assert not at.exception and "HIGH RISK" in " ".join(m.value for m in at.markdown)
-    at.text_input(key="upi_in").set_value("not valid")
-    at.button(key="go_upi").click().run()
-    assert at.error
 
 
 def test_ai_checkbox_and_graceful_failure_when_key_present(monkeypatch):
@@ -81,12 +79,9 @@ def test_ai_checkbox_and_graceful_failure_when_key_present(monkeypatch):
 
     monkeypatch.setenv("GEMINI_API_KEY", "dummy-not-a-real-key")
     monkeypatch.setattr(requests, "post", boom)
-    at = _app()
-    _no_dns(at)
+    at = _app(); _no_dns(at)
     assert any("AI second opinion" in c.label for c in at.checkbox)
     at.checkbox(key="opinion_cb").set_value(True)
-    at.text_area(key="msg_in").set_value("Dear customer your account will be blocked today. Update KYC and share OTP")
-    at.button(key="go_msg").click().run()
-    assert not at.exception
-    text = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
-    assert "HIGH RISK" in text and "AI second opinion unavailable" in text
+    txt = _check(at, "Dear customer your account will be blocked today. Update KYC and share OTP")
+    txt += " ".join(c.value for c in at.caption)
+    assert "HIGH RISK" in txt and "AI second opinion unavailable" in txt
