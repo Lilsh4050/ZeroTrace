@@ -59,7 +59,7 @@ zerotrace/
     report_generator.py     Markdown / JSON export
   utils/validators.py       input validation, IP parsing (SSRF guard)
   utils/helpers.py          indicator factory, safe HTML highlight, rate limiter
-  tests/                    118 pytest tests
+  tests/                    122 pytest tests
 ```
 
 ## Run locally
@@ -86,7 +86,7 @@ Optional keys (copy `.env.example` → `.env`, or use Streamlit secrets):
 python -m pytest -q
 ```
 
-118 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, Hindi/Devanagari, genuine OTP SMS and warning messages), UPI IDs and payment links, scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe or invented AI output, prompt-injection text, model fallback), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
+122 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, Hindi/Devanagari, genuine OTP SMS and warning messages), UPI IDs and payment links, scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe or invented AI output, prompt-injection text, model fallback), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
 
 ## Deploy (Streamlit Community Cloud, free)
 
@@ -137,6 +137,8 @@ modern phishing, so ZeroTrace never calls a Low result "safe" and layers message
 
 
 ## Trust-Check API (embed ZeroTrace in other apps)
+
+An HTTP service (`service/api_server.py`, FastAPI, OpenAPI at `/docs`) and a Python function are both available. Full guide with a curl example: [docs/API.md](docs/API.md).
 ```python
 from modules.api import trust_check
 r = trust_check("upi://pay?pa=sbi.refund.desk@ybl&pn=SBI%20Refund%20Dept&am=4999")

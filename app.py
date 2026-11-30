@@ -321,6 +321,6 @@ st.markdown(
     '<div class="zt-feat"><div class="zt-ic">🧮</div><h4>Auditable scoring</h4><p>A transparent 0-100 noisy-OR score. Low, Medium and High bands. Low never means "safe".</p></div>'
     '<div class="zt-feat"><div class="zt-ic">🤖</div><h4>AI with guardrails</h4><p>Gemini explains findings (titles only). The opt-in second opinion can only add capped risk backed by quotes verified in your message.</p></div>'
     '<div class="zt-feat"><div class="zt-ic">📄</div><h4>Shareable reports</h4><p>Export a Markdown or JSON report to share with a bank, a family member or the cybercrime portal.</p></div></div>'
-    '<div class="zt-foot">ZeroTrace · open source · 118 automated tests · heuristics can be wrong: verify with your bank or call 1930 if money is at risk.</div>',
+    '<div class="zt-foot">ZeroTrace · open source · 122 automated tests · heuristics can be wrong: verify with your bank or call 1930 if money is at risk.</div>',
     unsafe_allow_html=True,
 )
