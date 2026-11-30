@@ -23,7 +23,25 @@ def _parse_dt(s: str):
         return None
 
 
-def lookup_domain_age(domain: str, http_get=None, now=None, timeout: float = 6.0) -> dict:
+_AGE_CACHE: dict = {}
+_AGE_TTL = 6 * 3600
+
+
+def lookup_domain_age(domain: str, http_get=None, now=None, timeout: float = 4.0) -> dict:
+    """RDAP registration date. Successful results are cached in-process for 6 h (a registration date does not change)."""
+    import time
+    if http_get is None:
+        hit = _AGE_CACHE.get(domain)
+        if hit and time.time() - hit[0] < _AGE_TTL:
+            return dict(hit[1])
+        res = _lookup_domain_age(domain, None, now, timeout)
+        if res["status"] in ("ok", "not_found"):
+            _AGE_CACHE[domain] = (time.time(), res)
+        return res
+    return _lookup_domain_age(domain, http_get, now, timeout)
+
+
+def _lookup_domain_age(domain: str, http_get, now, timeout: float) -> dict:
     get = http_get or requests.get
     try:
         resp = get(RDAP_URL.format(d=domain), timeout=timeout, headers={"Accept": "application/rdap+json"})
