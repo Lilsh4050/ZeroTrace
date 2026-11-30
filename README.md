@@ -1,1 +1,116 @@
-# ZeroTrace
+# 🛡️ ZeroTrace: Digital Trust & Scam Assessment
+
+**BUILD 2036 Hackathon · Challenge: Digital Infrastructure · Team Zero-Trace (solo) · Team leader: Lilli Sharma**
+
+ZeroTrace analyses a suspicious **link** or **SMS / email / chat message** and tells you *what it found, how sure it is, and why*. It never opens your link, and it never says something is "safe".
+
+![Result screenshot](docs/shot_url.png)
+
+## Why this exists
+
+Phishing and "digital arrest"-style scams are a failure of **digital trust infrastructure**: citizens have no easy way to check whether a message or link claiming to be from a bank, UPI app or government body is genuine. Generic URL scanners return a verdict without showing evidence, ignore message language, and don't understand Indian scam patterns.
+
+## What makes it different
+
+| Idea | How ZeroTrace does it |
+|---|---|
+| **Evidence-labelled results** | Every finding is tagged *Confirmed threat intelligence*, *Heuristic*, *Inconclusive* or *AI interpretation*. A "Low" result is shown as *low-risk indicators, not a guarantee of safety*. |
+| **India-focused patterns** | KYC / PAN / Aadhaar lures, UPI & bank impersonation, "digital arrest", task-job scams, e-challan & courier pretexts, plus Hinglish phrases ("khata band ho jayega"). |
+| **SSRF-safe by design** | Submitted URLs are **never fetched**. Only an optional DNS *lookup* is done; domains resolving to private/internal IPs are flagged and never sent to third parties. |
+| **AI only where it adds value** | Scoring is deterministic and auditable. An optional LLM only rewrites existing findings in simple language, receives **titles only (never your raw text or URL)**, cannot change the score, and its output is filtered. |
+| **Privacy-first** | Nothing is stored or logged. Third-party services (VirusTotal, Gemini) are opt-in and off by default. |
+
+## Features
+
+- **Link check**: validation, IP/obfuscated-IP hosts, `@` credential trick, punycode/homograph domains, brand impersonation, typosquatting (leet & edit distance), suspicious TLDs, shorteners (marked *inconclusive*), embedded redirects, risky downloads (`.apk`), DNS resolution to internal addresses.
+- **Message check**: 15 social-engineering rule families (English + Hinglish), links extracted and analysed individually, signals highlighted inline (HTML-escaped).
+- **Risk engine**: transparent noisy-OR score 0-100 → Low (0-24) / Medium (25-54) / High (55-100).
+- **Explanations**: rule-based plain-language summary (always) + optional AI interpretation (Gemini).
+- **Report export**: Markdown and JSON.
+- **Optional threat intel**: VirusTotal *lookup of an existing report* (never submits the URL for scanning).
+
+## Architecture
+
+![Architecture](docs/architecture.png)
+
+```
+zerotrace/
+  app.py                    Streamlit UI
+  modules/
+    pipeline.py             orchestrates one analysis
+    url_analyzer.py         static URL heuristics + DNS lookup (no fetch)
+    message_analyzer.py     social-engineering rules + link extraction
+    risk_engine.py          scoring, levels, recommendations
+    threat_intel.py         optional VirusTotal lookup
+    ai_explainer.py         rule-based + optional Gemini explanation
+    report_generator.py     Markdown / JSON export
+  utils/validators.py       input validation, IP parsing (SSRF guard)
+  utils/helpers.py          indicator factory, safe HTML highlight, rate limiter
+  tests/                    74 pytest tests
+```
+
+## Run locally
+
+```bash
+git clone <YOUR_REPO_URL> zerotrace && cd zerotrace
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Open http://localhost:8501. **No API keys are required.**
+
+Optional keys (copy `.env.example` → `.env`, or use Streamlit secrets):
+
+| Variable | Enables |
+|---|---|
+| `GEMINI_API_KEY` (+ optional `GEMINI_MODEL`) | AI explanation toggle |
+| `VT_API_KEY` | VirusTotal lookup toggle |
+
+## Tests
+
+```bash
+python -m pytest -q
+```
+
+74 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, genuine OTP SMS), scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe AI output), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
+
+## Deploy (Streamlit Community Cloud, free)
+
+1. Push this repo to GitHub (public).
+2. Go to https://share.streamlit.io → **New app** → pick the repo, branch `main`, main file `app.py`.
+3. (Optional) **Advanced settings → Secrets**:
+   ```toml
+   GEMINI_API_KEY = "..."
+   VT_API_KEY = "..."
+   ```
+4. Deploy. Never commit keys; `.gitignore` already excludes `.env` and `secrets.toml`.
+
+Troubleshooting: if the build fails, check `requirements.txt` is at repo root; if DNS shows "No record" for every domain, the host blocks outbound DNS: untick *DNS check* in the sidebar.
+
+## Security considerations
+
+- URLs are validated (scheme allow-list http/https, length, control characters, host syntax, IDNA) and **never requested**.
+- Raw/obfuscated IPs (decimal, hex, octal) and private/loopback/link-local/cloud-metadata ranges are detected; such URLs are never sent to external services.
+- All user text is HTML-escaped before display; downloads are generated server-side.
+- Keys are read from environment / Streamlit secrets only, never logged or rendered.
+- All external calls have timeouts and degrade gracefully; analysis works with every external service off.
+- Per-session rate limiting (15 analyses / 10 min).
+
+## Known limitations (honest list)
+
+- **Heuristics can be wrong**: false positives (legitimate sites with risky-looking patterns) and false negatives (new or well-crafted attacks).
+- The link is never opened, so page content, final redirect destination and file contents are **unknown** (shortener targets are not expanded).
+- Official-domain list for brand checks is small and incomplete; registered-domain logic is approximate (no full Public Suffix List).
+- Rate limiting is per browser session, not per IP; a production system needs a gateway-level limiter.
+- Message rules are keyword/regex based; they do not understand context beyond simple negation guards.
+- VirusTotal and Gemini paths are covered by mocked tests only; they have not been exercised against the live services in this repository's test run.
+- No scan results, accuracy figures or user numbers are claimed. No accuracy benchmark has been performed.
+
+## Roadmap
+
+Browser extension and WhatsApp/Telegram bot front-ends · UPI-ID / phone-number reputation via public reporting APIs · community-reported indicator feed · multilingual rules (Hindi, Tamil, Bengali...) · sandboxed URL detonation behind an isolated worker · signed, shareable trust reports.
+
+## Licence
+
+MIT (add a `LICENSE` file when you create the repository).
