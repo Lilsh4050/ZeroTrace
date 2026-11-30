@@ -88,7 +88,15 @@ mark.zt-mark{background:#f59e0b44;color:#fff;border-radius:4px;padding:0 3px;bor
 .zt-foot{margin:2.4rem 0 .6rem;padding-top:1rem;border-top:1px solid #1b2a45;color:#6a7f99;font-size:.78rem;text-align:center}
 [data-testid="stSidebar"]{background:#0b1322;border-right:1px solid #1b2a45}
 button[data-baseweb="tab"]{font-weight:700}
-@media(max-width:820px){.zt-verdict,.zt-grid,.zt-stats{grid-template-columns:1fr}.zt-hero h1{font-size:2.1rem}}
+@media(max-width:820px){.zt-verdict,.zt-grid{grid-template-columns:1fr}.zt-hero h1{font-size:2.1rem}}
+@media(max-width:640px){
+ .zt-stats{grid-template-columns:repeat(3,1fr);gap:.4rem}
+ .zt-stat{padding:.5rem .55rem}.zt-stat b{font-size:1.05rem}.zt-stat span{font-size:.62rem;line-height:1.2;display:block}.zt-stat em{display:none}
+ .zt-nav .zt-pill,.zt-nav [class*="pill"]{display:none}
+ [data-testid="stHorizontalBlock"]:has(.stButton){flex-wrap:wrap !important;gap:.4rem !important}
+ [data-testid="stHorizontalBlock"]:has(.stButton)>[data-testid="stColumn"]{min-width:calc(50% - .4rem) !important;flex:0 0 calc(50% - .4rem) !important}
+ .block-container{padding-left:1rem;padding-right:1rem}
+}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
