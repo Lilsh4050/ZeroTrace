@@ -126,3 +126,12 @@ MIT (add a `LICENSE` file when you create the repository).
 See [`eval/README.md`](eval/README.md). On a held-out sample (2,000 live phishing links from Phishing.Database vs 2,000 top-site homepages), the
 offline URL heuristics flag 14.8% of phishing at Medium/High and 1.5% of benign homepages. Honest reading: URL text alone misses most
 modern phishing, so ZeroTrace never calls a Low result "safe" and layers message, UPI, threat-intel and AI context on top.
+
+
+## Trust-Check API (embed ZeroTrace in other apps)
+```python
+from modules.api import trust_check
+r = trust_check("upi://pay?pa=sbi.refund.desk@ybl&pn=SBI%20Refund%20Dept&am=4999")
+print(r["detected_kind"], r["risk"]["level"], r["risk"]["score"])   # upi High 58
+```
+Returns the full JSON evidence report. Kind is auto-detected; DNS, VirusTotal and Gemini are opt-in arguments. See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) for security design and limits.
