@@ -78,7 +78,7 @@ Optional keys (copy `.env.example` → `.env`, or use Streamlit secrets):
 python -m pytest -q
 ```
 
-97 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, Hindi/Devanagari, genuine OTP SMS and warning messages), UPI IDs and payment links, scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe or invented AI output, prompt-injection text, model fallback), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
+98 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, Hindi/Devanagari, genuine OTP SMS and warning messages), UPI IDs and payment links, scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe or invented AI output, prompt-injection text, model fallback), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
 
 ## Deploy (Streamlit Community Cloud, free)
 
@@ -120,3 +120,9 @@ Browser extension and WhatsApp/Telegram bot front-ends · UPI-ID / phone-number 
 ## Licence
 
 MIT (add a `LICENSE` file when you create the repository).
+
+
+## Evaluation on public data
+See [`eval/README.md`](eval/README.md). On a held-out sample (2,000 live phishing links from Phishing.Database vs 2,000 top-site homepages), the
+offline URL heuristics flag 14.8% of phishing at Medium/High and 1.5% of benign homepages. Honest reading: URL text alone misses most
+modern phishing, so ZeroTrace never calls a Low result "safe" and layers message, UPI, threat-intel and AI context on top.
