@@ -57,6 +57,12 @@ _ADVICE = {
     "typosquat": "The address is a look-alike spelling of a known brand. Do not enter any details.",
     "userinfo_at": "Ignore the text before '@' - the site you would actually visit is the part after it.",
     "risky_download": "Do not download or open the file.",
+    "upi_pin_receive": "Receiving money never needs a UPI PIN. Never enter your PIN to 'receive', 'claim' or 'get a refund'.",
+    "upi_collect": "Do not approve unexpected UPI collect / payment requests. Approving sends money out.",
+    "upi_collect_link": "Do not approve unexpected UPI collect requests.",
+    "upi_official_name": "Refunds and support are not handled through personal-style UPI IDs. Contact the company through its official app or website.",
+    "upi_prefilled_amount": "Before authorising, read the payee name and amount your own UPI app shows. If you were told you would RECEIVE money, do not pay.",
+    "upi_payee_name_claim": "The name inside a payment link is not verified. Trust only the registered name shown by your UPI app.",
     "idn_punycode": "Look-alike characters can imitate real brands. Type the official address yourself.",
 }
 

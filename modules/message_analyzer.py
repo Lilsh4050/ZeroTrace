@@ -3,15 +3,17 @@ from __future__ import annotations
 
 import re
 
+from modules.upi_analyzer import analyze_upi_item, extract_upi_items
 from modules.url_analyzer import analyze_url
 from utils.helpers import make_indicator
 from utils.validators import validate_message
 
 MAX_URLS = 5
 
-_NEG = re.compile(r"(do not|don't|dont|never|nahi|mat\b)", re.I)
+_NEG = re.compile(r"(do not|don't|dont|never|nahi|mat\b|मत|नहीं|कभी|न करें|ना करें|न बताएं|ना बताएं)", re.I)
 
 # (id, title, explanation, weight, regex, needs_negation_guard)
+_NEG_AFTER = re.compile(r"^\s{0,2}(न करें|ना करें|न बताएं|ना बताएं|न बताओ|न भेजें|मत|नहीं)")
 _F = re.I | re.S
 RULES = [
     ("urgency", "Urgency / time pressure",
@@ -56,11 +58,30 @@ RULES = [
     ("click_link", "Instructs you to click a link",
      "Messages that exist mainly to push a click are a hallmark of phishing.", 8,
      r"\b(click|tap|open|visit|follow)\b.{0,25}?\b(link|below|here|url)\b|link (par|pe) click|neeche (diye|di) gaye link", False),
+    ("upi_pin_receive", "Asks for your UPI PIN to 'receive' money",
+     "Receiving money NEVER needs a PIN. Entering your UPI PIN authorises a payment OUT of your account.", 45,
+     r"\b(enter|put|type|share|dalo|daalo)\b.{0,25}?(upi )?pin\b.{0,50}?(receive|credit|refund|get (the )?money|claim)|\b(receive|refund|credit|claim)\b.{0,40}?\b(enter|put|type)\b.{0,20}?(upi )?pin\b|पिन.{0,30}?(डालें|दर्ज|भेजें).{0,40}?(पैसे|रिफंड|प्राप्त|पाने)", True),
+    ("upi_collect", "Asks you to approve a UPI collect / payment request",
+     "Approving a 'collect request' sends money from your account, even if the message says you will receive it.", 35,
+     r"\b(approve|accept|authori[sz]e)\b.{0,30}?(collect|payment|upi) request|collect request.{0,40}?(approve|accept|pin)|(कलेक्ट|पेमेंट) रिक्वेस्ट.{0,30}?(स्वीकार|अप्रूव|एक्सेप्ट)", True),
     ("generic_greeting", "Impersonal greeting",
      "'Dear customer' style greetings suggest a mass-mailed template rather than a message from an organisation that knows you.", 5,
      r"^\s*(dear|respected) (customer|user|sir|madam|client|valued)", False),
 ]
-_COMPILED = [(i, t, d, w, re.compile(p, _F | re.M), g) for i, t, d, w, p, g in RULES]
+HINDI = {
+    "urgency": r"तुरंत|अभी|जल्दी|आज ही|आखिरी (मौका|चेतावनी)|\d+ घंटे (में|के अंदर)",
+    "account_threat": r"(खाता|अकाउंट|कार्ड|सिम|बिजली (कनेक्शन)?).{0,40}?(बंद|ब्लॉक|सस्पेंड|निलंबित|फ्रीज|डिस्कनेक्ट|कट)",
+    "kyc": r"केवाईसी|के\.?वाई\.?सी|पैन (कार्ड )?(अपडेट|लिंक)|आधार (अपडेट|लिंक|सत्यापन)",
+    "credential_request": r"(ओटीपी|पिन|पासवर्ड|सीवीवी|कार्ड नंबर).{0,50}?(शेयर|बताएं|बताओ|भेजें|भेजो|दर्ज|डालें|साझा)|(शेयर|बताएं|बताओ|भेजें|भेजो|दर्ज|डालें|साझा).{0,40}?(ओटीपी|पिन|पासवर्ड|सीवीवी)",
+    "authority": r"रिज़र्व बैंक|आरबीआई|भारतीय स्टेट बैंक|एसबीआई|आयकर विभाग|सीबीआई|साइबर ?क्राइम|कस्टम|ट्राई|यूआईडीएआई|ईपीएफओ",
+    "digital_arrest": r"डिजिटल अरेस्ट|गिरफ्तारी वारंट|मनी लॉन्ड्रिंग|नारकोटिक्स|पार्सल.{0,30}?(जब्त|पकड़ा)|(सीबीआई|पुलिस|कस्टम|साइबर ?क्राइम).{0,60}?(केस|एफआईआर|वारंट)|वीडियो कॉल.{0,40}?(पुलिस|सीबीआई|अधिकारी|जांच)",
+    "prize_lure": r"बधाई हो|आपने जीत|लॉटरी|इनाम|कैशबैक|रिवॉर्ड|मुफ्त (गिफ्ट|रिचार्ज)",
+    "payment_pressure": r"(शुल्क|फीस|चार्ज|जमा).{0,40}?(₹|रु\.?|रुपये)\s?\d|(₹|रु\.?|रुपये)\s?\d+.{0,30}?(जमा करें|भेजें|ट्रांसफर)",
+    "job_scam": r"पार्ट[- ]?टाइम (जॉब|काम|नौकरी)|घर बैठे (कमाएं|कमाओ|काम)|टेलीग्राम (ग्रुप|चैनल)|वीडियो (लाइक|देखकर).{0,20}?कमा",
+    "click_link": r"लिंक पर क्लिक|नीचे दिए गए लिंक|इस लिंक",
+    "generic_greeting": r"प्रिय (ग्राहक|उपयोगकर्ता)|आदरणीय (ग्राहक|उपयोगकर्ता)",
+}
+_COMPILED = [(i, t, d, w, re.compile(f"(?:{p})|(?:{HINDI[i]})" if i in HINDI else p, _F | re.M), g) for i, t, d, w, p, g in RULES]
 
 _URL_RE = re.compile(r"""(?i)(?<![@\w.\-])((?:https?://|www\.)[^\s<>"']+)""")
 _BARE_TLDS = (
@@ -98,7 +119,7 @@ def analyze_message(raw: str, resolve_dns: bool = True, resolver=None) -> dict:
         matches = []
         for m in rx.finditer(text):
             ctx = text[max(0, m.start() - 20): m.end()]
-            if guard and _NEG.search(ctx):
+            if guard and (_NEG.search(ctx) or _NEG_AFTER.match(text[m.end(): m.end() + 14])):
                 continue  # e.g. "Do not share your OTP" is a legitimate warning
             matches.append({"start": m.start(), "end": m.end(), "text": m.group(0)[:80]})
         if matches:
@@ -127,6 +148,13 @@ def analyze_message(raw: str, resolve_dns: bool = True, resolver=None) -> dict:
         indicators.append(make_indicator(
             "many_links", "message", f"{len(urls)} links in one message",
             f"Only the first {MAX_URLS} were analysed.", 5, evidence="inconclusive", source="message"))
+
+    for kind, value, s_, e_ in extract_upi_items(text):
+        found = analyze_upi_item(kind, value)
+        for i in found:
+            i["source"] = "upi"; i["subject"] = value[:60]
+        indicators.extend(found)
+        spans.append({"start": s_, "end": e_, "label": "UPI ID / payment link" + (" with risk indicators" if found else "")})
 
     return {
         "ok": True,

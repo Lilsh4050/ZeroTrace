@@ -5,7 +5,7 @@ import html
 
 import streamlit as st
 
-from modules.pipeline import run_message_check, run_url_check
+from modules.pipeline import run_message_check, run_upi_check, run_url_check
 from modules.report_generator import to_json, to_markdown
 from utils.helpers import EVIDENCE_LABELS, RateLimiter, get_secret, highlight_html
 from utils.validators import MAX_MESSAGE_LEN, MAX_URL_LEN
@@ -64,8 +64,24 @@ SAMPLES_MSG = {
     "Digital arrest": "This is CBI. A parcel with narcotics is linked to your Aadhaar. Digital arrest warrant issued. Join video call now and pay Rs 50000 to clear the case.",
     "Hinglish lure": "Aapka khata band ho jayega, abhi KYC update karo. Neeche diye gaye link par click karo: bit.ly/3kyc-bank",
     "Task-job scam": "Part-time work from home! Earn Rs 5000 per day by liking YouTube videos. Join our Telegram group, WhatsApp HR +91 98xxxxxx12.",
+    "Hindi scam": "आपका खाता बंद हो जाएगा, तुरंत केवाईसी अपडेट करें और ओटीपी शेयर करें। डिजिटल अरेस्ट से बचने के लिए अभी कॉल करें।",
+    "UPI PIN lure": "Congratulations! To receive your Rs 4999 refund, approve the collect request and enter your UPI PIN. Pay to refund.desk@ybl now.",
     "Genuine OTP SMS": "Your OTP is 482913 for your transaction of Rs 1,250. Do not share it with anyone. - HDFC Bank",
 }
+
+SAMPLES_UPI = {
+    "Refund-lure link": "upi://pay?pa=sbi.refund.desk@ybl&pn=SBI%20Refund%20Dept&am=4999&cu=INR",
+    "Support-style UPI ID": "customer.care.help@paytm",
+    "Ordinary-looking ID": "rahul.sharma@oksbi",
+}
+
+
+def sample_buttons(samples, target, prefix, per_row=4):
+    items = list(samples.items())
+    for i in range(0, len(items), per_row):
+        chunk = items[i:i + per_row]
+        for c, (name, val) in zip(st.columns(per_row), chunk):
+            c.button(name, key=f"{prefix}_{name}", on_click=_set, args=(target, val), use_container_width=True)
 
 
 def _set(key, value):
@@ -108,6 +124,11 @@ def render_result(a, key):
         st.markdown("##### Message with highlighted signals")
         st.markdown(f'<div class="zt-msgbox">{highlight_html(a["input"], a["spans"])}</div>', unsafe_allow_html=True)
         st.caption("Hover over a highlight to see why it was flagged. Links are shown as text and never opened.")
+    elif a["kind"] == "upi":
+        d = a["details"]
+        st.markdown("##### What was found in the input")
+        st.code("\n".join(f"{k}: {v}" for k, v in d.items() if v not in ("", None)), language="text")
+        st.caption("The payee name inside a UPI link is typed by whoever created it and is not verified. Check the registered name your own UPI app shows before paying.")
     else:
         u = a["url_results"][0]
         c1, c2, c3 = st.columns(3)
@@ -153,6 +174,8 @@ def run(kind, raw):
         return {"ok": False, "error": f"Rate limit reached for this session. Try again in about {lim.retry_after()} seconds."}
     kw = dict(resolve_dns=use_dns, vt_key=VT_KEY if use_vt else None,
               ai_key=GEMINI_KEY if use_ai else None, ai_model=GEMINI_MODEL)
+    if kind == "upi":
+        return run_upi_check(raw, ai_key=kw["ai_key"], ai_model=kw["ai_model"])
     return run_url_check(raw, **kw) if kind == "url" else run_message_check(raw, **kw)
 
 
@@ -181,7 +204,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_url, tab_msg, tab_how = st.tabs(["🔗 Check a link", "✉️ Check a message", "ℹ️ How it works"])
+tab_url, tab_msg, tab_upi, tab_how = st.tabs(["🔗 Check a link", "✉️ Check a message", "💳 Check a UPI ID / pay link", "ℹ️ How it works"])
 
 with tab_url:
     st.text_input("Suspicious URL", key="url_in", max_chars=MAX_URL_LEN, placeholder="https://example.com/login")
@@ -197,14 +220,21 @@ with tab_url:
 with tab_msg:
     st.text_area("Suspicious SMS / email / chat message", key="msg_in", height=160, max_chars=MAX_MESSAGE_LEN,
                  placeholder="Paste the message here (English or Hinglish)...")
-    cols = st.columns(len(SAMPLES_MSG))
-    for c, (name, val) in zip(cols, SAMPLES_MSG.items()):
-        c.button(name, key=f"sm_{name}", on_click=_set, args=("msg_in", val), use_container_width=True)
+    sample_buttons(SAMPLES_MSG, "msg_in", "sm")
     if st.button("Analyse message", type="primary", key="go_msg"):
         with st.spinner("Analysing message and links..."):
             st.session_state.msg_result = run("message", st.session_state.msg_in)
     if "msg_result" in st.session_state:
         render_result(st.session_state.msg_result, "msg")
+
+with tab_upi:
+    st.text_input("UPI ID (name@bank) or upi://pay link", key="upi_in", max_chars=512, placeholder="name@bank  or  upi://pay?pa=...")
+    sample_buttons(SAMPLES_UPI, "upi_in", "sp", per_row=3)
+    if st.button("Analyse UPI ID / link", type="primary", key="go_upi"):
+        with st.spinner("Analysing (offline, nothing is contacted)..."):
+            st.session_state.upi_result = run("upi", st.session_state.upi_in)
+    if "upi_result" in st.session_state:
+        render_result(st.session_state.upi_result, "upi")
 
 with tab_how:
     st.markdown(
@@ -213,7 +243,8 @@ with tab_how:
 
 **Why it is different from a generic URL scanner**
 - **Evidence-labelled results.** Every finding is tagged *Confirmed threat intelligence*, *Heuristic*, *Inconclusive* or *AI interpretation*. The tool never says a link is "safe".
-- **Built for Indian scam patterns.** KYC/PAN/Aadhaar lures, UPI and bank impersonation, "digital arrest", task-job scams, e-challan and courier pretexts, with Hinglish phrases.
+- **Built for Indian scam patterns.** KYC/PAN/Aadhaar lures, UPI and bank impersonation, "digital arrest", task-job scams, e-challan and courier pretexts, in English, Hinglish and Hindi (Devanagari).
+- **UPI-aware.** Flags "enter your UPI PIN to receive money" and "approve the collect request" lures, and checks UPI IDs / `upi://pay` links for refund-desk names and pre-filled amounts. It cannot verify who owns a UPI ID: only your UPI app can show the registered name.
 - **SSRF-safe by design.** Submitted URLs are never fetched. Only an optional DNS lookup is performed, and addresses resolving to private ranges are flagged.
 - **AI only where it helps.** Scoring is rule-based and auditable. An optional LLM only rewrites existing findings in simple language, sees no raw input, and cannot change the score.
 - **Privacy-first.** Nothing is stored. Third-party services are opt-in.

@@ -15,7 +15,8 @@ Phishing and "digital arrest"-style scams are a failure of **digital trust infra
 | Idea | How ZeroTrace does it |
 |---|---|
 | **Evidence-labelled results** | Every finding is tagged *Confirmed threat intelligence*, *Heuristic*, *Inconclusive* or *AI interpretation*. A "Low" result is shown as *low-risk indicators, not a guarantee of safety*. |
-| **India-focused patterns** | KYC / PAN / Aadhaar lures, UPI & bank impersonation, "digital arrest", task-job scams, e-challan & courier pretexts, plus Hinglish phrases ("khata band ho jayega"). |
+| **India-focused patterns** | KYC / PAN / Aadhaar lures, UPI & bank impersonation, "digital arrest", task-job scams, e-challan & courier pretexts, in English, Hinglish ("khata band ho jayega") and Hindi (Devanagari). |
+| **UPI-aware** | Flags "enter your UPI PIN to receive money" and "approve the collect request" lures; checks UPI IDs and `upi://pay` links for refund-desk names and pre-filled amounts. It cannot verify who owns a UPI ID, so it tells you to check the registered name in your UPI app. |
 | **SSRF-safe by design** | Submitted URLs are **never fetched**. Only an optional DNS *lookup* is done; domains resolving to private/internal IPs are flagged and never sent to third parties. |
 | **AI only where it adds value** | Scoring is deterministic and auditable. An optional LLM only rewrites existing findings in simple language, receives **titles only (never your raw text or URL)**, cannot change the score, and its output is filtered. |
 | **Privacy-first** | Nothing is stored or logged. Third-party services (VirusTotal, Gemini) are opt-in and off by default. |
@@ -23,7 +24,8 @@ Phishing and "digital arrest"-style scams are a failure of **digital trust infra
 ## Features
 
 - **Link check**: validation, IP/obfuscated-IP hosts, `@` credential trick, punycode/homograph domains, brand impersonation, typosquatting (leet & edit distance), suspicious TLDs, shorteners (marked *inconclusive*), embedded redirects, risky downloads (`.apk`), DNS resolution to internal addresses.
-- **Message check**: 15 social-engineering rule families (English + Hinglish), links extracted and analysed individually, signals highlighted inline (HTML-escaped).
+- **Message check**: 17 social-engineering rule families (English, Hinglish and Hindi), links and UPI IDs extracted and analysed individually, signals highlighted inline (HTML-escaped).
+- **UPI check**: standalone tab for a UPI ID or `upi://pay` link (handle recognition from a small static list, refund/support-desk names, pre-filled amounts, unverified payee names).
 - **Risk engine**: transparent noisy-OR score 0-100 → Low (0-24) / Medium (25-54) / High (55-100).
 - **Explanations**: rule-based plain-language summary (always) + optional AI interpretation (Gemini).
 - **Report export**: Markdown and JSON.
@@ -39,14 +41,15 @@ zerotrace/
   modules/
     pipeline.py             orchestrates one analysis
     url_analyzer.py         static URL heuristics + DNS lookup (no fetch)
-    message_analyzer.py     social-engineering rules + link extraction
+    message_analyzer.py     social-engineering rules (EN/Hinglish/Hindi) + link extraction
+    upi_analyzer.py         UPI ID and upi:// link heuristics
     risk_engine.py          scoring, levels, recommendations
     threat_intel.py         optional VirusTotal lookup
     ai_explainer.py         rule-based + optional Gemini explanation
     report_generator.py     Markdown / JSON export
   utils/validators.py       input validation, IP parsing (SSRF guard)
   utils/helpers.py          indicator factory, safe HTML highlight, rate limiter
-  tests/                    74 pytest tests
+  tests/                    88 pytest tests
 ```
 
 ## Run locally
@@ -73,7 +76,7 @@ Optional keys (copy `.env.example` → `.env`, or use Streamlit secrets):
 python -m pytest -q
 ```
 
-74 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, genuine OTP SMS), scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe AI output), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
+88 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, Hindi/Devanagari, genuine OTP SMS and warning messages), UPI IDs and payment links, scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe AI output), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
 
 ## Deploy (Streamlit Community Cloud, free)
 
@@ -103,13 +106,14 @@ Troubleshooting: if the build fails, check `requirements.txt` is at repo root; i
 - The link is never opened, so page content, final redirect destination and file contents are **unknown** (shortener targets are not expanded).
 - Official-domain list for brand checks is small and incomplete; registered-domain logic is approximate (no full Public Suffix List).
 - Rate limiting is per browser session, not per IP; a production system needs a gateway-level limiter.
+- UPI analysis is static: a UPI ID or link carries no verified identity, the handle list is small and incomplete, and the payee name inside a link is unverified.
 - Message rules are keyword/regex based; they do not understand context beyond simple negation guards.
 - VirusTotal and Gemini paths are covered by mocked tests only; they have not been exercised against the live services in this repository's test run.
 - No scan results, accuracy figures or user numbers are claimed. No accuracy benchmark has been performed.
 
 ## Roadmap
 
-Browser extension and WhatsApp/Telegram bot front-ends · UPI-ID / phone-number reputation via public reporting APIs · community-reported indicator feed · multilingual rules (Hindi, Tamil, Bengali...) · sandboxed URL detonation behind an isolated worker · signed, shareable trust reports.
+Browser extension and WhatsApp/Telegram bot front-ends · UPI-ID / phone-number reputation via public reporting APIs · community-reported indicator feed · more languages (Tamil, Bengali, Marathi...) · sandboxed URL detonation behind an isolated worker · signed, shareable trust reports.
 
 ## Licence
 

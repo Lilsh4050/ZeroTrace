@@ -4,6 +4,7 @@ from __future__ import annotations
 from modules.ai_explainer import explain_with_gemini, rule_based_explanation
 from modules.message_analyzer import analyze_message
 from modules.risk_engine import assess, recommendations
+from modules.upi_analyzer import analyze_upi_input
 from modules.threat_intel import indicator_from_result, lookup_virustotal
 from modules.url_analyzer import analyze_url
 from utils.helpers import now_iso
@@ -28,6 +29,25 @@ def _finish(analysis: dict, ti_status, ai_key, ai_model, ai_func):
     analysis["limitations"] = LIMITATIONS
     analysis["generated_at"] = now_iso()
     return analysis
+
+
+UPI_LIMITATIONS = [
+    "A UPI ID or link carries no verified identity. Only your bank / UPI app can show the registered account holder's name.",
+    "ZeroTrace cannot tell whether a UPI ID is genuine, only whether it matches risky patterns. A Low score is not a guarantee.",
+    "The list of UPI handles is small and incomplete; unknown handles are reported as inconclusive, not as bad.",
+]
+
+
+def run_upi_check(raw: str, *, ai_key=None, ai_model="gemini-2.5-flash", ai_func=None) -> dict:
+    res = analyze_upi_input(raw)
+    if not res["ok"]:
+        return res
+    analysis = {"ok": True, "kind": "upi", "input": res["input"], "details": res["details"],
+                "indicators": list(res["indicators"]), "url_results": [], "threat_intel": {"status": "not_configured"},
+                "checks_run": ["UPI ID / link format", "Handle recognition (static list)", "Refund / official-desk name heuristics"]}
+    out = _finish(analysis, None, ai_key, ai_model, ai_func)
+    out["limitations"] = UPI_LIMITATIONS
+    return out
 
 
 def run_url_check(raw: str, *, resolve_dns=True, resolver=None, vt_key=None, vt_func=None,

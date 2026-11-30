@@ -13,7 +13,7 @@ def to_json(analysis: dict) -> str:
 
 def to_markdown(analysis: dict) -> str:
     r = analysis["risk"]
-    kind = "URL" if analysis["kind"] == "url" else "Message"
+    kind = {"url": "URL", "message": "Message", "upi": "UPI ID / payment link"}[analysis["kind"]]
     out = [f"# ZeroTrace Security Report - {kind} analysis",
            f"*Generated: {analysis['generated_at']}*", "",
            "## Submitted input", "```", analysis["input"][:2000], "```", "",

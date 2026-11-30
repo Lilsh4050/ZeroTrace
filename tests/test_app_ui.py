@@ -15,7 +15,7 @@ def _app():
 
 def test_app_loads():
     at = _app()
-    assert len(at.tabs) == 3
+    assert len(at.tabs) == 4
 
 
 def _no_dns(at):
@@ -61,3 +61,13 @@ def test_rate_limit_message():
         at.text_input(key="url_in").set_value("https://example.com")
         at.button(key="go_url").click().run()
     assert at.error and "Rate limit" in at.error[0].value
+
+
+def test_upi_tab_flow():
+    at = _app()
+    at.text_input(key="upi_in").set_value("upi://pay?pa=sbi.refund.desk@ybl&pn=SBI%20Refund%20Dept&am=4999")
+    at.button(key="go_upi").click().run()
+    assert not at.exception and "HIGH RISK" in " ".join(m.value for m in at.markdown)
+    at.text_input(key="upi_in").set_value("not valid")
+    at.button(key="go_upi").click().run()
+    assert at.error
