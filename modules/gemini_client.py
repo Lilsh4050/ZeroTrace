@@ -56,8 +56,9 @@ def call_gemini(prompt: str, api_key: str | None, model: str | None = None, *, s
             continue
         if code in (401, 403):
             return {"status": "unavailable", "text": "", "reason": "API key rejected (HTTP %d)" % code}
-        if code == 429:
-            return {"status": "unavailable", "text": "", "reason": "rate limit reached"}
+        if code in (429, 500, 502, 503, 504):  # busy / over quota on this model: try the next one
+            last_reason = "rate limit reached" if code == 429 else f"Gemini is busy (HTTP {code})"
+            continue
         if code != 200:
             return {"status": "unavailable", "text": "", "reason": f"HTTP {code}"}
         try:

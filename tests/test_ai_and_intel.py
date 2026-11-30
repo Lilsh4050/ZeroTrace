@@ -82,3 +82,24 @@ def test_vt_statuses():
 
 def test_vt_url_id_encoding():
     assert "=" not in url_id("http://example.com/")
+
+
+def test_gemini_503_falls_back_to_next_model():
+    from modules.gemini_client import call_gemini
+
+    class R:
+        def __init__(self, code, body=None):
+            self.status_code, self._b = code, body or {}
+        def json(self):
+            return self._b
+
+    seen = []
+
+    def post(url, **kw):
+        seen.append(url)
+        if len(seen) == 1:
+            return R(503)
+        return R(200, {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
+
+    out = call_gemini("hi", "KEY", "gemini-2.5-flash", http_post=post)
+    assert out["status"] == "ok" and len(seen) == 2 and "gemini-2.5-flash" not in seen[1]
