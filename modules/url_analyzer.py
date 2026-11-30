@@ -148,6 +148,15 @@ def resolve_host(host: str, timeout: float = 3.0) -> dict:
 
 # --- main entry ---------------------------------------------------------------------
 
+FREE_HOSTS = (
+    "workers.dev", "pages.dev", "duckdns.org", "github.io", "000webhostapp.com", "webflow.io", "vercel.app",
+    "web.app", "firebaseapp.com", "glitch.me", "weeblysite.com", "netlify.app", "herokuapp.com", "blogspot.com",
+    "wixsite.com", "ngrok.io", "ngrok-free.app", "r2.dev", "fleek.co", "godaddysites.com", "typedream.app",
+    "framer.app", "onrender.com", "repl.co", "replit.app", "surge.sh", "no-ip.org", "ddns.net", "hopto.org",
+)
+_WP_PATH = re.compile(r"/wp-(content|includes|admin)/", re.I)
+
+
 def analyze_url(raw: str, resolve_dns: bool = True, resolver=None) -> dict:
     """Analyse one URL string. Returns a JSON-serialisable dict. Never raises on bad input."""
     try:
@@ -312,6 +321,19 @@ def analyze_url(raw: str, resolve_dns: bool = True, resolver=None) -> dict:
                 "suspicious_words", "url", "Security/payment lure words in the address",
                 f"Found: {', '.join(found[:6])}. Phishing pages often use words like these to look official. Common on real sites too, so only a weak signal on its own.",
                 5 if n == 1 else 10 if n == 2 else 16))
+
+    # 9b. free hosting / dynamic DNS and hacked-CMS path patterns (weak, context signals)
+    if not ip_info:
+        if any(host == h or host.endswith("." + h) for h in FREE_HOSTS):
+            ind.append(make_indicator(
+                "free_hosting", "url", "Hosted on a free / user-content platform",
+                "Free hosting and dynamic-DNS domains are used by many legitimate hobby sites, but also by a large share of "
+                "short-lived phishing pages, because anyone can publish there without a registered domain.", 22))
+        if _WP_PATH.search(p.path) and last_seg.endswith((".php", ".html", ".htm")):
+            ind.append(make_indicator(
+                "hacked_cms_path", "url", "Script inside a CMS content/plugin folder",
+                "Pages served from WordPress upload/plugin folders (wp-content, wp-includes) are a common sign of a hacked site "
+                "hosting a phishing kit. Real sites rarely expose login forms there.", 15))
 
     # 10. DNS (lookup only - no connection is ever made to the host)
     dns = {"status": "skipped", "ips": []}

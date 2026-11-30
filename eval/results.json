@@ -1,0 +1,22 @@
+{
+  "phishing": {
+    "n": 2000,
+    "Low": 1702,
+    "Medium": 268,
+    "High": 27,
+    "Error": 3
+  },
+  "benign": {
+    "n": 2000,
+    "Low": 1970,
+    "Medium": 30,
+    "High": 0,
+    "Error": 0
+  },
+  "summary": {
+    "phishing_flagged_medium_or_high_pct": 14.8,
+    "phishing_high_pct": 1.4,
+    "benign_flagged_medium_or_high_pct": 1.5,
+    "benign_high_pct": 0.0
+  }
+}
