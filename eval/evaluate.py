@@ -6,6 +6,11 @@ import sys, random, json, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from modules.pipeline import run_url_check
 
+# The blocklist is built from the same feed as the phishing test set; using it here would be leakage.
+# Evaluate the heuristic engine only.
+from modules import blocklist as _bl
+_bl._load = lambda: frozenset()
+
 def level(u):
     try:
         r = run_url_check(u, resolve_dns=False)

@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
 from urllib.parse import parse_qs
 
 from utils.helpers import make_indicator
+from modules import blocklist
 from utils.validators import (
     ParsedURL,
     ValidationError,
@@ -321,6 +322,16 @@ def analyze_url(raw: str, resolve_dns: bool = True, resolver=None) -> dict:
                 "suspicious_words", "url", "Security/payment lure words in the address",
                 f"Found: {', '.join(found[:6])}. Phishing pages often use words like these to look official. Common on real sites too, so only a weak signal on its own.",
                 5 if n == 1 else 10 if n == 2 else 16))
+
+    # 9a. offline known-phishing feed (confirmed intelligence, snapshot-dated)
+    if not ip_info:
+        hit = blocklist.match(host)
+        if hit:
+            ind.append(make_indicator(
+                "known_phishing_feed", "threat_intel", "Listed in a public phishing feed",
+                f"The domain '{hit}' appears in the Phishing.Database community feed "
+                f"(snapshot {blocklist.snapshot_info()['snapshot_date']}). Feeds can lag behind takedowns, so verify before assuming it is still live.",
+                70, evidence="confirmed"))
 
     # 9b. free hosting / dynamic DNS and hacked-CMS path patterns (weak, context signals)
     if not ip_info:

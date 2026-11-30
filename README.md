@@ -6,6 +6,10 @@ ZeroTrace analyses a suspicious **link** or **SMS / email / chat message** and t
 
 ![Result screenshot](docs/shot_url.png)
 
+## Known-phishing feed (offline)
+
+`data/phishing_domains.txt.gz` is a dated snapshot (392k domains) of the public Phishing.Database ACTIVE-domain feed. ZeroTrace matches the link's host (and its parent domains) locally - no network call, nothing about the link leaves the server. A match is labelled *Confirmed threat intelligence*. Shared platforms (weebly, blogspot, github.io ...) are never blocked wholesale, and entries that appear in the OpenDNS top-10k were removed from the snapshot (0.1% of top-10k sites matched before cleaning). Limits: snapshots go stale and cannot know about brand-new campaigns. The evaluation below deliberately **disables** this feed, because the test set is drawn from the same source - the reported recall is the heuristic engine alone.
+
 ## Why this exists
 
 Phishing and "digital arrest"-style scams are a failure of **digital trust infrastructure**: citizens have no easy way to check whether a message or link claiming to be from a bank, UPI app or government body is genuine. Generic URL scanners return a verdict without showing evidence, ignore message language, and don't understand Indian scam patterns.
