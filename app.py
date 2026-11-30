@@ -100,7 +100,7 @@ SCENARIOS = {
     "🚔 Digital arrest call": "This is CBI. A parcel with narcotics is linked to your Aadhaar. Digital arrest warrant issued. Join video call now and pay Rs 50000 to clear the case.",
     "💳 UPI refund trap": "upi://pay?pa=sbi.refund.desk@ybl&pn=SBI%20Refund%20Dept&am=4999&cu=INR",
     "🏦 Fake bank KYC link": "http://sbi-kyc-update.verify-secure.top/login",
-    "🇮🇳 Hindi scam SMS": "आपका खाता बंद हो जाएगा, तुरंत केवाईसी अपडेट करें और ओटीपी शेयर करें। डिजिटल अरेस्ट से बचने के लिए अभी कॉल करें।",
+    "📱 Hindi scam SMS": "आपका खाता बंद हो जाएगा, तुरंत केवाईसी अपडेट करें और ओटीपी शेयर करें। डिजिटल अरेस्ट से बचने के लिए अभी कॉल करें।",
     "💬 Task-job scam": "Part-time work from home! Earn Rs 5000 per day by liking YouTube videos. Join our Telegram group, WhatsApp HR +91 98xxxxxx12.",
     "✅ Genuine bank OTP": "Your OTP is 482913 for your transaction of Rs 1,250. Do not share it with anyone. - HDFC Bank",
 }
@@ -294,7 +294,7 @@ st.markdown('<div class="zt-sec">How ZeroTrace works</div><div class="zt-sub">Tr
 st.markdown(
     '<div class="zt-grid">'
     '<div class="zt-feat"><div class="zt-ic">🔎</div><h4>Evidence, not a bare verdict</h4><p>Every finding is tagged confirmed intelligence, heuristic, inconclusive or AI interpretation, so you see how certain each claim is.</p></div>'
-    '<div class="zt-feat"><div class="zt-ic">🇮🇳</div><h4>Built for Indian scams</h4><p>KYC, UPI, "digital arrest", task-job and courier scams in English, Hinglish and Hindi, including UPI-PIN and collect-request lures.</p></div>'
+    '<div class="zt-feat"><div class="zt-ic">🗣️</div><h4>Built for Indian scams</h4><p>KYC, UPI, "digital arrest", task-job and courier scams in English, Hinglish and Hindi, including UPI-PIN and collect-request lures.</p></div>'
     '<div class="zt-feat"><div class="zt-ic">🔒</div><h4>SSRF-safe and private</h4><p>Links are never fetched, private addresses are flagged, and nothing is stored. Third-party services are opt-in.</p></div>'
     '<div class="zt-feat"><div class="zt-ic">🧮</div><h4>Auditable scoring</h4><p>A transparent 0-100 noisy-OR score. Low, Medium and High bands. Low never means "safe".</p></div>'
     '<div class="zt-feat"><div class="zt-ic">🤖</div><h4>AI with guardrails</h4><p>Gemini explains findings (titles only). The opt-in second opinion can only add capped risk backed by quotes verified in your message.</p></div>'
