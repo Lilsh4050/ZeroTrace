@@ -13,6 +13,15 @@ BASE = "https://generativelanguage.googleapis.com/v1beta"
 FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"]
 
 
+def _err_msg(resp) -> str:
+    """Short, key-free error text from a Google error body (e.g. 'The model is overloaded')."""
+    try:
+        m = str(resp.json().get("error", {}).get("message", ""))
+    except Exception:
+        m = ""
+    return (" - " + m[:110]) if m else ""
+
+
 def _candidates(model: str | None) -> list[str]:
     out = []
     for m in [model] + FALLBACK_MODELS:
@@ -57,10 +66,11 @@ def call_gemini(prompt: str, api_key: str | None, model: str | None = None, *, s
         if code in (401, 403):
             return {"status": "unavailable", "text": "", "reason": "API key rejected (HTTP %d)" % code}
         if code in (429, 500, 502, 503, 504):  # busy / over quota on this model: try the next one
-            last_reason = "rate limit reached" if code == 429 else f"Gemini is busy (HTTP {code})"
+            last_reason = (("rate limit reached" if code == 429 else f"Gemini is busy (HTTP {code})") + _err_msg(resp)
+                           + f" [model {m}]")
             continue
         if code != 200:
-            return {"status": "unavailable", "text": "", "reason": f"HTTP {code}"}
+            return {"status": "unavailable", "text": "", "reason": f"HTTP {code}" + _err_msg(resp)}
         try:
             text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
         except Exception:
