@@ -51,7 +51,7 @@ zerotrace/
     report_generator.py     Markdown / JSON export
   utils/validators.py       input validation, IP parsing (SSRF guard)
   utils/helpers.py          indicator factory, safe HTML highlight, rate limiter
-  tests/                    97 pytest tests
+  tests/                    98 pytest tests
 ```
 
 ## Run locally
