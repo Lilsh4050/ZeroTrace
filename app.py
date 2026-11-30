@@ -7,6 +7,7 @@ import streamlit as st
 
 from modules.pipeline import run_message_check, run_upi_check, run_url_check
 from modules.report_generator import to_json, to_markdown
+from modules.gemini_client import check_connection
 from utils.helpers import EVIDENCE_LABELS, RateLimiter, get_secret, highlight_html
 from utils.validators import MAX_MESSAGE_LEN, MAX_URL_LEN
 
@@ -146,8 +147,17 @@ def render_result(a, key):
     elif ai.get("status") not in ("disabled", None):
         st.caption(f"AI explanation unavailable ({ai.get('reason', ai['status'])}). The rule-based explanation above is unaffected.")
 
+    op = a.get("ai_opinion", {})
+    if op.get("status") == "ok":
+        st.markdown(f'<div class="zt-card">{badge("ai")}<span class="zt-t">AI second opinion</span>'
+                    f'<div class="zt-d">{html.escape(op.get("summary") or "No summary returned.")}'
+                    f' <i>(language detected: {html.escape(op.get("language") or "unknown")}; tactics are verified quotes from your message)</i></div></div>',
+                    unsafe_allow_html=True)
+    elif op.get("status") not in ("disabled", None):
+        st.caption(f"AI second opinion unavailable ({op.get('reason', op['status'])}). The rule-based result is unaffected.")
+
     st.markdown("##### Evidence")
-    st.markdown('<div class="zt-legend">' + "".join(badge(k) for k in ("confirmed", "heuristic", "inconclusive")) + "</div>", unsafe_allow_html=True)
+    st.markdown('<div class="zt-legend">' + "".join(badge(k) for k in ("confirmed", "heuristic", "inconclusive", "ai")) + "</div>", unsafe_allow_html=True)
     inds = sorted(a["indicators"], key=lambda x: (-x["weight"], x["title"]))
     if not inds:
         st.info("No indicators were detected. That does not prove safety. See limitations below.")
@@ -168,7 +178,7 @@ def render_result(a, key):
     d2.download_button("⬇ Report (.json)", to_json(a), file_name="zerotrace_report.json", mime="application/json", key=f"js_{key}")
 
 
-def run(kind, raw):
+def run(kind, raw, opinion=False):
     lim = st.session_state.limiter
     if not lim.allow():
         return {"ok": False, "error": f"Rate limit reached for this session. Try again in about {lim.retry_after()} seconds."}
@@ -176,7 +186,9 @@ def run(kind, raw):
               ai_key=GEMINI_KEY if use_ai else None, ai_model=GEMINI_MODEL)
     if kind == "upi":
         return run_upi_check(raw, ai_key=kw["ai_key"], ai_model=kw["ai_model"])
-    return run_url_check(raw, **kw) if kind == "url" else run_message_check(raw, **kw)
+    if kind == "message":
+        return run_message_check(raw, opinion_key=GEMINI_KEY if opinion else None, **kw)
+    return run_url_check(raw, **kw)
 
 
 # ---------------------------------------------------------------- sidebar
@@ -186,11 +198,14 @@ with st.sidebar:
     use_dns = st.toggle("DNS check (lookup only)", value=True, help="Resolves the domain name. ZeroTrace never connects to the site itself.")
     use_vt = st.toggle("VirusTotal lookup", value=False, disabled=not VT_KEY,
                        help="Sends the URL to VirusTotal to look up an existing report. Needs VT_API_KEY." if VT_KEY else "Not configured (optional).")
-    use_ai = st.toggle("AI explanation (Gemini)", value=False, disabled=not GEMINI_KEY,
+    use_ai = st.toggle("AI explanation (Gemini)", value=bool(GEMINI_KEY), disabled=not GEMINI_KEY,
                        help="Sends only finding titles + score to Gemini, never your message or URL." if GEMINI_KEY else "Not configured (optional).")
+    if GEMINI_KEY and st.button("Test AI connection", key="test_ai"):
+        res = check_connection(GEMINI_KEY)
+        (st.success if res["ok"] else st.error)(res["message"])
     st.divider()
     st.markdown("**Privacy & safety**")
-    st.markdown("- Links are never opened or fetched\n- Inputs are not stored or logged\n- AI (if enabled) sees finding titles only, never your raw text\n- Optional services are off by default")
+    st.markdown("- Links are never opened or fetched\n- Inputs are not stored or logged\n- AI explanation sees finding titles only; the optional AI second opinion sends your message text to Google Gemini only if you tick it\n- Optional services are off by default")
     st.divider()
     st.markdown("**Evidence legend**")
     for k in ("confirmed", "heuristic", "inconclusive", "ai"):
@@ -221,9 +236,13 @@ with tab_msg:
     st.text_area("Suspicious SMS / email / chat message", key="msg_in", height=160, max_chars=MAX_MESSAGE_LEN,
                  placeholder="Paste the message here (English or Hinglish)...")
     sample_buttons(SAMPLES_MSG, "msg_in", "sm")
+    use_opinion = False
+    if GEMINI_KEY:
+        use_opinion = st.checkbox("Add AI second opinion (Gemini). Sends this message's text to Google Gemini.", value=False, key="opinion_cb",
+                                  help="Optional. The AI can only add risk signals, each backed by a quote verified to be in your message. It never lowers a score or calls anything safe.")
     if st.button("Analyse message", type="primary", key="go_msg"):
         with st.spinner("Analysing message and links..."):
-            st.session_state.msg_result = run("message", st.session_state.msg_in)
+            st.session_state.msg_result = run("message", st.session_state.msg_in, opinion=use_opinion)
     if "msg_result" in st.session_state:
         render_result(st.session_state.msg_result, "msg")
 

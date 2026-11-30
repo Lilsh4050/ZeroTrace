@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-import requests
+from modules.gemini_client import call_gemini
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 _UNSAFE_CLAIMS = re.compile(r"\b(100% safe|completely safe|totally safe|is safe to|guaranteed safe|definitely safe)\b", re.I)
@@ -52,25 +52,10 @@ def _prompt(analysis: dict) -> str:
 
 def explain_with_gemini(analysis: dict, api_key: str | None, model: str = "gemini-2.5-flash",
                         http_post=None, timeout: float = 15.0) -> dict:
-    if not api_key:
-        return {"status": "not_configured", "text": ""}
-    post = http_post or requests.post
-    body = {
-        "contents": [{"parts": [{"text": _prompt(analysis)}]}],
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 400},
-    }
-    try:
-        resp = post(GEMINI_URL.format(model=model), headers={"x-goog-api-key": api_key,
-                    "Content-Type": "application/json"}, json=body, timeout=timeout)
-    except Exception:
-        return {"status": "unavailable", "text": "", "reason": "network error or timeout"}
-    code = getattr(resp, "status_code", 0)
-    if code != 200:
-        return {"status": "unavailable", "text": "", "reason": f"HTTP {code}"}
-    try:
-        text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
-    except Exception:
-        return {"status": "unavailable", "text": "", "reason": "unexpected response format"}
+    out = call_gemini(_prompt(analysis), api_key, model, max_tokens=400, http_post=http_post, timeout=timeout)
+    if out["status"] != "ok":
+        return out
+    text = out["text"]
     if not text or _UNSAFE_CLAIMS.search(text):
         return {"status": "rejected", "text": "", "reason": "output failed safety filter"}
-    return {"status": "ok", "text": text[:1200], "model": model}
+    return {"status": "ok", "text": text[:1200], "model": out.get("model", model)}

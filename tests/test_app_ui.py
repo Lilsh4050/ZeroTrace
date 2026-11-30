@@ -71,3 +71,22 @@ def test_upi_tab_flow():
     at.text_input(key="upi_in").set_value("not valid")
     at.button(key="go_upi").click().run()
     assert at.error
+
+
+def test_ai_checkbox_and_graceful_failure_when_key_present(monkeypatch):
+    import requests
+
+    def boom(*a, **k):
+        raise ConnectionError("blocked")
+
+    monkeypatch.setenv("GEMINI_API_KEY", "dummy-not-a-real-key")
+    monkeypatch.setattr(requests, "post", boom)
+    at = _app()
+    _no_dns(at)
+    assert any("AI second opinion" in c.label for c in at.checkbox)
+    at.checkbox(key="opinion_cb").set_value(True)
+    at.text_area(key="msg_in").set_value("Dear customer your account will be blocked today. Update KYC and share OTP")
+    at.button(key="go_msg").click().run()
+    assert not at.exception
+    text = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+    assert "HIGH RISK" in text and "AI second opinion unavailable" in text

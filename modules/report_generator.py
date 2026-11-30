@@ -21,7 +21,7 @@ def to_markdown(analysis: dict) -> str:
     if r.get("score_floor_reason"):
         out += [f"> {r['score_floor_reason']}", ""]
     out += ["## Indicators (grouped by evidence type)"]
-    for ev in ("confirmed", "heuristic", "inconclusive"):
+    for ev in ("confirmed", "heuristic", "inconclusive", "ai"):
         group = [i for i in analysis["indicators"] if i.get("evidence") == ev]
         if group:
             out += ["", f"### {EVIDENCE_LABELS[ev]}"]

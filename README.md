@@ -18,8 +18,8 @@ Phishing and "digital arrest"-style scams are a failure of **digital trust infra
 | **India-focused patterns** | KYC / PAN / Aadhaar lures, UPI & bank impersonation, "digital arrest", task-job scams, e-challan & courier pretexts, in English, Hinglish ("khata band ho jayega") and Hindi (Devanagari). |
 | **UPI-aware** | Flags "enter your UPI PIN to receive money" and "approve the collect request" lures; checks UPI IDs and `upi://pay` links for refund-desk names and pre-filled amounts. It cannot verify who owns a UPI ID, so it tells you to check the registered name in your UPI app. |
 | **SSRF-safe by design** | Submitted URLs are **never fetched**. Only an optional DNS *lookup* is done; domains resolving to private/internal IPs are flagged and never sent to third parties. |
-| **AI only where it adds value** | Scoring is deterministic and auditable. An optional LLM only rewrites existing findings in simple language, receives **titles only (never your raw text or URL)**, cannot change the score, and its output is filtered. |
-| **Privacy-first** | Nothing is stored or logged. Third-party services (VirusTotal, Gemini) are opt-in and off by default. |
+| **AI only where it adds value** | Scoring is deterministic and auditable. (1) *AI explanation*: rewrites existing findings in plain language and receives **finding titles only**. (2) *AI second opinion* (opt-in checkbox; **sends the message text to Google Gemini**): returns tactic labels from a fixed list, each backed by a quote that code verifies is really in your message. The AI can only **add** a small, capped amount of risk; it can never lower a score or call anything safe; unverifiable output is discarded. |
+| **Privacy-first** | Nothing is stored or logged. VirusTotal and the AI second opinion are opt-in; nothing is sent to a third party unless you enable it. |
 
 ## Features
 
@@ -46,10 +46,12 @@ zerotrace/
     risk_engine.py          scoring, levels, recommendations
     threat_intel.py         optional VirusTotal lookup
     ai_explainer.py         rule-based + optional Gemini explanation
+    ai_second_opinion.py    opt-in, quote-verified AI tactic labels (can only add capped risk)
+    gemini_client.py        defensive Gemini REST client, model fallback, diagnostics
     report_generator.py     Markdown / JSON export
   utils/validators.py       input validation, IP parsing (SSRF guard)
   utils/helpers.py          indicator factory, safe HTML highlight, rate limiter
-  tests/                    88 pytest tests
+  tests/                    97 pytest tests
 ```
 
 ## Run locally
@@ -67,7 +69,7 @@ Optional keys (copy `.env.example` → `.env`, or use Streamlit secrets):
 
 | Variable | Enables |
 |---|---|
-| `GEMINI_API_KEY` (+ optional `GEMINI_MODEL`) | AI explanation toggle |
+| `GEMINI_API_KEY` (+ optional `GEMINI_MODEL`) | AI explanation + AI second opinion (model auto-falls back if the name is unavailable) |
 | `VT_API_KEY` | VirusTotal lookup toggle |
 
 ## Tests
@@ -76,7 +78,7 @@ Optional keys (copy `.env.example` → `.env`, or use Streamlit secrets):
 python -m pytest -q
 ```
 
-88 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, Hindi/Devanagari, genuine OTP SMS and warning messages), UPI IDs and payment links, scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe AI output), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
+97 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, Hindi/Devanagari, genuine OTP SMS and warning messages), UPI IDs and payment links, scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe or invented AI output, prompt-injection text, model fallback), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
 
 ## Deploy (Streamlit Community Cloud, free)
 
@@ -108,7 +110,7 @@ Troubleshooting: if the build fails, check `requirements.txt` is at repo root; i
 - Rate limiting is per browser session, not per IP; a production system needs a gateway-level limiter.
 - UPI analysis is static: a UPI ID or link carries no verified identity, the handle list is small and incomplete, and the payee name inside a link is unverified.
 - Message rules are keyword/regex based; they do not understand context beyond simple negation guards.
-- VirusTotal and Gemini paths are covered by mocked tests only; they have not been exercised against the live services in this repository's test run.
+- VirusTotal and Gemini paths are covered by mocked tests in this repository's test run (the CI/sandbox has no access to those services). Check the sidebar's *Test AI connection* button on a deployment that has a key.
 - No scan results, accuracy figures or user numbers are claimed. No accuracy benchmark has been performed.
 
 ## Roadmap
