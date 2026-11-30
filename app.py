@@ -19,7 +19,9 @@ CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 html, body, [class*="css"], .stApp, button, textarea, input {font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif !important}
-#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"], header[data-testid="stHeader"] {display:none !important}
+#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] {display:none !important}
+header[data-testid="stHeader"] {background:transparent !important; height:2.5rem}
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] {display:flex !important; visibility:visible !important; color:#9fb4d6 !important}
 .stApp{background:radial-gradient(1100px 520px at 12% -8%,#10304f 0%,rgba(11,18,32,0) 60%),radial-gradient(900px 480px at 100% 0%,#0d2a3a 0%,rgba(11,18,32,0) 55%),#0a0f1c}
 .block-container{padding-top:1.1rem;max-width:1120px}
 /* nav */
