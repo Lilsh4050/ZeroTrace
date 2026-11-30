@@ -18,6 +18,8 @@ Response (abridged): `api_version`, `detected_kind` (`url` | `message` | `upi`),
 |---|---|
 | `POST /v1/check` | `{text, kind?, resolve_dns?}` -> full evidence report. 422 on invalid input. |
 | `GET /v1/feed-info` | Entry count and date of the offline phishing-feed snapshot. |
+| `POST /v1/verify` | `{attestation}` -> `{valid, reason}`; checks a report's Ed25519 signature. |
+| `GET /v1/public-key` | The issuer public key, key id and key class (`deployment` or `demo`). |
 | `GET /v1/health` | Liveness. |
 
 ## Design guarantees

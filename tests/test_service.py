@@ -29,3 +29,11 @@ def test_check_upi_autodetect():
 def test_validation_errors():
     assert c.post("/v1/check", json={"text": ""}).status_code == 422
     assert c.post("/v1/check", json={"text": "x", "kind": "nope"}).status_code == 422
+
+
+def test_verify_roundtrip_and_tamper():
+    rep = c.post("/v1/check", json={"text": "http://sbi-kyc-update.verify-secure.top/login"}).json()
+    assert c.post("/v1/verify", json={"attestation": rep["attestation"]}).json()["valid"] is True
+    rep["attestation"]["payload"]["score"] = 0
+    assert c.post("/v1/verify", json={"attestation": rep["attestation"]}).json()["valid"] is False
+    assert c.get("/v1/public-key").json()["algorithm"] == "Ed25519"

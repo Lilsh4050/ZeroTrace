@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from modules import blocklist
 from modules.api import API_VERSION, trust_check
+from modules import signing
 
 app = FastAPI(title="ZeroTrace Trust-Check API", version=API_VERSION,
               description="Explainable scam / phishing risk for links, messages and UPI IDs. Evidence-labelled, never says 'safe'.")
@@ -45,3 +46,19 @@ def check(req: CheckRequest):
     if res.get("ok") is False:
         raise HTTPException(status_code=422, detail=res.get("error", "Invalid input"))
     return res
+
+
+class VerifyRequest(BaseModel):
+    attestation: dict
+
+
+@app.get("/v1/public-key")
+def public_key():
+    return {"algorithm": signing.ALGORITHM, "public_key": signing.public_key_b64(),
+            "key_id": signing.key_id(signing.public_key_b64()), "key_class": signing._load_private()[1]}
+
+
+@app.post("/v1/verify")
+def verify(req: VerifyRequest):
+    """Verify a report's `attestation` object against this service's public key."""
+    return signing.verify_attestation(req.attestation)

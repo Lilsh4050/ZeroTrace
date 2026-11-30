@@ -7,6 +7,7 @@ import streamlit as st
 
 from modules.detect import detect_kind
 from modules.qr import decode_qr
+from modules.signing import attach as attest, verify_attestation
 from modules.gemini_client import check_connection
 from modules.pipeline import run_message_check, run_upi_check, run_url_check
 from modules.report_generator import to_json, to_markdown
@@ -217,6 +218,10 @@ def render_result(a, key):
         d1, d2, _ = st.columns([1, 1, 2])
         d1.download_button("Markdown (.md)", to_markdown(a), file_name="zerotrace_report.md", mime="text/markdown", key=f"md_{key}", use_container_width=True)
         d2.download_button("JSON (.json)", to_json(a), file_name="zerotrace_report.json", mime="application/json", key=f"js_{key}", use_container_width=True)
+        if a.get("attestation"):
+            att = a["attestation"]
+            st.caption(f"Signed report: {att['algorithm']}, key {att['key_id']} ({att['payload'].get('key_class')} key). "
+                       "The JSON export carries the signature so anyone can check it was not edited.")
 
 
 def run(kind, raw, opinion=False):
@@ -226,10 +231,10 @@ def run(kind, raw, opinion=False):
     kw = dict(resolve_dns=use_dns, vt_key=VT_KEY if use_vt else None,
               ai_key=GEMINI_KEY if use_ai else None, ai_model=GEMINI_MODEL)
     if kind == "upi":
-        return run_upi_check(raw, ai_key=kw["ai_key"], ai_model=kw["ai_model"])
+        return attest(run_upi_check(raw, ai_key=kw["ai_key"], ai_model=kw["ai_model"]))
     if kind == "message":
-        return run_message_check(raw, opinion_key=GEMINI_KEY if opinion else None, **kw)
-    return run_url_check(raw, **kw)
+        return attest(run_message_check(raw, opinion_key=GEMINI_KEY if opinion else None, **kw))
+    return attest(run_url_check(raw, **kw))
 
 
 # ---------------------------------------------------------------- sidebar (settings)
@@ -311,6 +316,21 @@ if go:
 if "result" in st.session_state:
     render_result(st.session_state.result, "main")
 
+# ---------------------------------------------------------------- verify a report
+with st.expander("Verify a ZeroTrace report (check it was not edited)"):
+    st.caption("Paste the JSON export of a report. We check its Ed25519 signature against this deployment's key. "
+               "A valid signature proves who issued the report and that it is unchanged - not that its verdict is right.")
+    _vj = st.text_area("Report JSON", key="vf_in", height=110, label_visibility="collapsed", placeholder="Paste a ZeroTrace JSON report here")
+    if st.button("Verify report", key="vf_go"):
+        try:
+            _env = __import__("json").loads(_vj).get("attestation")
+            _res = verify_attestation(_env) if _env else {"valid": False, "reason": "No attestation found in this JSON."}
+        except Exception:
+            _res = {"valid": False, "reason": "That is not valid JSON."}
+        (st.success if _res["valid"] else st.error)(
+            ("Valid: " if _res["valid"] else "Not valid: ") + _res["reason"]
+            + (f" (issued {_res.get('issued_at')}, {_res.get('level')} {_res.get('score')}/100, {_res.get('key_class')} key)" if _res["valid"] else ""))
+
 # ---------------------------------------------------------------- how it works
 st.markdown('<div class="zt-sec">How ZeroTrace works</div><div class="zt-sub">Transparent by design: rules decide the score, AI only explains.</div>', unsafe_allow_html=True)
 st.markdown(
@@ -321,6 +341,6 @@ st.markdown(
     '<div class="zt-feat"><div class="zt-ic">🧮</div><h4>Auditable scoring</h4><p>A transparent 0-100 noisy-OR score. Low, Medium and High bands. Low never means "safe".</p></div>'
     '<div class="zt-feat"><div class="zt-ic">🤖</div><h4>AI with guardrails</h4><p>Gemini explains findings (titles only). The opt-in second opinion can only add capped risk backed by quotes verified in your message.</p></div>'
     '<div class="zt-feat"><div class="zt-ic">📄</div><h4>Shareable reports</h4><p>Export a Markdown or JSON report to share with a bank, a family member or the cybercrime portal.</p></div></div>'
-    '<div class="zt-foot">ZeroTrace · open source · 122 automated tests · heuristics can be wrong: verify with your bank or call 1930 if money is at risk.</div>',
+    '<div class="zt-foot">ZeroTrace · open source · 129 automated tests · heuristics can be wrong: verify with your bank or call 1930 if money is at risk.</div>',
     unsafe_allow_html=True,
 )

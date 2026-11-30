@@ -6,6 +6,10 @@ ZeroTrace analyses a suspicious **link** or **SMS / email / chat message** and t
 
 ![Result screenshot](docs/shot_url.png)
 
+## Signed, verifiable reports
+
+Every report carries an **Ed25519 attestation** over its decision-relevant core: SHA-256 of the input (the raw input is not in the signature), score, level, indicator ids / weights / evidence classes, feed snapshot date and issue time. Anyone can paste the JSON export into the app's *Verify a report* box or POST it to `/v1/verify` and learn whether it is unchanged and from this issuer. Set `ZT_SIGNING_KEY` (base64 of 32 random bytes: `python -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"`) in the deployment secrets; without it a public **demo key** is used and the attestation says `demo`. A valid signature proves origin and integrity, **not** that the verdict is correct.
+
 ## QR scan
 
 Upload a screenshot or photo of a QR code: it is decoded in memory (OpenCV, no network, nothing stored) and the text inside - a `upi://pay` link or a URL - goes through the same checks. Sample codes: `docs/demo_qr_upi_refund_trap.png`, `docs/demo_qr_fake_kyc_link.png` (made-up demo payloads, not real payees).
@@ -59,7 +63,7 @@ zerotrace/
     report_generator.py     Markdown / JSON export
   utils/validators.py       input validation, IP parsing (SSRF guard)
   utils/helpers.py          indicator factory, safe HTML highlight, rate limiter
-  tests/                    122 pytest tests
+  tests/                    129 pytest tests
 ```
 
 ## Run locally
@@ -86,7 +90,7 @@ Optional keys (copy `.env.example` → `.env`, or use Streamlit secrets):
 python -m pytest -q
 ```
 
-122 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, Hindi/Devanagari, genuine OTP SMS and warning messages), UPI IDs and payment links, scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe or invented AI output, prompt-injection text, model fallback), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
+129 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, Hindi/Devanagari, genuine OTP SMS and warning messages), UPI IDs and payment links, scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe or invented AI output, prompt-injection text, model fallback), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
 
 ## Deploy (Streamlit Community Cloud, free)
 

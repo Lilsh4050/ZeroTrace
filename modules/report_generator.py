@@ -36,4 +36,9 @@ def to_markdown(analysis: dict) -> str:
     out += ["", "## Recommended actions"] + [f"- {x}" for x in analysis["recommendations"]]
     out += ["", "## Checks performed"] + [f"- {c}" for c in analysis.get("checks_run", [])]
     out += ["", "## What this analysis cannot tell you"] + [f"- {x}" for x in analysis["limitations"]]
+    att = analysis.get("attestation")
+    if att:
+        out += ["", "## Attestation", f"Signed with {att['algorithm']} (key `{att['key_id']}`, {att['payload'].get('key_class')} key). "
+                "To verify this report, paste the JSON export into ZeroTrace's *Verify a report* box or POST it to `/v1/verify`.",
+                f"Signature: `{att['signature'][:44]}...`"]
     return "\n".join(out) + "\n"

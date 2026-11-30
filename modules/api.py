@@ -10,6 +10,7 @@ Never fetches the submitted URL. External services (DNS, VirusTotal, Gemini) are
 from __future__ import annotations
 
 from modules.detect import detect_kind
+from modules.signing import attach as _attach
 from modules.pipeline import run_message_check, run_upi_check, run_url_check
 
 API_VERSION = "1.0"
@@ -31,4 +32,4 @@ def trust_check(text: str, kind: str | None = None, *, resolve_dns: bool = False
     res = dict(res)
     res["api_version"] = API_VERSION
     res["detected_kind"] = kind
-    return res
+    return _attach(res)
