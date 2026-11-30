@@ -110,7 +110,7 @@ Troubleshooting: if the build fails, check `requirements.txt` is at repo root; i
 - Rate limiting is per browser session, not per IP; a production system needs a gateway-level limiter.
 - UPI analysis is static: a UPI ID or link carries no verified identity, the handle list is small and incomplete, and the payee name inside a link is unverified.
 - Message rules are keyword/regex based; they do not understand context beyond simple negation guards.
-- VirusTotal and Gemini paths are covered by mocked tests in this repository's test run (the CI/sandbox has no access to those services). Check the sidebar's *Test AI connection* button on a deployment that has a key.
+- VirusTotal and Gemini paths are covered by mocked tests in CI (CI has no access to those services) and were also verified live on the deployed app (a known-malicious test URL returned a confirmed threat-intelligence flag). VirusTotal uses the free Public API: 4 requests/min, 500/day, non-commercial use only; a production deployment would need a commercial VirusTotal licence.
 - No scan results, accuracy figures or user numbers are claimed. No accuracy benchmark has been performed.
 
 ## Roadmap
