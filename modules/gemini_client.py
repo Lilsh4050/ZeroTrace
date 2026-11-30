@@ -22,13 +22,15 @@ def _candidates(model: str | None) -> list[str]:
 
 
 def call_gemini(prompt: str, api_key: str | None, model: str | None = None, *, schema: dict | None = None,
-                temperature: float = 0.2, max_tokens: int = 500, http_post=None, timeout: float = 15.0) -> dict:
+                temperature: float = 0.2, max_tokens: int = 500, http_post=None, timeout: float = 40.0) -> dict:
     if not api_key:
         return {"status": "not_configured", "text": ""}
     post = http_post or requests.post
     last_reason = "unknown"
     for m in _candidates(model):
         gen = {"temperature": temperature, "maxOutputTokens": max_tokens}
+        if "2.5" in m and "flash" in m:  # skip hidden 'thinking': much faster, and it cannot eat the output budget
+            gen["thinkingConfig"] = {"thinkingBudget": 0}
         use_schema = schema is not None
         for attempt in range(2):  # second attempt = same model without schema if the schema is rejected
             cfg = dict(gen)
@@ -40,8 +42,10 @@ def call_gemini(prompt: str, api_key: str | None, model: str | None = None, *, s
                 resp = post(f"{BASE}/models/{m}:generateContent",
                             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
                             json=body, timeout=timeout)
-            except Exception:
-                return {"status": "unavailable", "text": "", "reason": "network error or timeout"}
+            except requests.exceptions.Timeout:
+                return {"status": "unavailable", "text": "", "reason": "network error or timeout (no reply from Gemini in time)"}
+            except Exception as e:
+                return {"status": "unavailable", "text": "", "reason": f"network error ({type(e).__name__})"}
             code = getattr(resp, "status_code", 0)
             if code == 400 and use_schema and attempt == 0:
                 use_schema = False
