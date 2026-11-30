@@ -31,7 +31,7 @@ def _candidates(model: str | None) -> list[str]:
 
 
 def call_gemini(prompt: str, api_key: str | None, model: str | None = None, *, schema: dict | None = None,
-                temperature: float = 0.2, max_tokens: int = 500, http_post=None, timeout: float = 40.0) -> dict:
+                temperature: float = 0.2, max_tokens: int = 500, http_post=None, timeout: float = 20.0) -> dict:
     if not api_key:
         return {"status": "not_configured", "text": ""}
     post = http_post or requests.post
