@@ -6,6 +6,10 @@ ZeroTrace analyses a suspicious **link** or **SMS / email / chat message** and t
 
 ![Result screenshot](docs/shot_url.png)
 
+## Self-hosting and scale
+
+See [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md): runs fully offline (Dockerfile provided, not built in the authoring sandbox), measured ~120 req/s on 2 vCPUs with signed responses, and what production would still need.
+
 ## Signed, verifiable reports
 
 Every report carries an **Ed25519 attestation** over its decision-relevant core: SHA-256 of the input (the raw input is not in the signature), score, level, indicator ids / weights / evidence classes, feed snapshot date and issue time. Anyone can paste the JSON export into the app's *Verify a report* box or POST it to `/v1/verify` and learn whether it is unchanged and from this issuer. Set `ZT_SIGNING_KEY` (base64 of 32 random bytes: `python -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"`) in the deployment secrets; without it a public **demo key** is used and the attestation says `demo`. A valid signature proves origin and integrity, **not** that the verdict is correct.
