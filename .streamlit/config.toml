@@ -7,7 +7,7 @@ textColor = "#e5e7eb"
 font = "sans serif"
 
 [server]
-maxUploadSize = 1
+maxUploadSize = 5
 enableXsrfProtection = true
 
 [browser]
