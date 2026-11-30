@@ -6,6 +6,7 @@ import html
 import streamlit as st
 
 from modules.detect import detect_kind
+from modules.qr import decode_qr
 from modules.gemini_client import check_connection
 from modules.pipeline import run_message_check, run_upi_check, run_url_check
 from modules.report_generator import to_json, to_markdown
@@ -268,6 +269,24 @@ st.markdown(
 st.markdown('<div class="zt-label">Trust check</div>', unsafe_allow_html=True)
 st.text_area("Paste a link, message or UPI ID", key="q_in", height=120, max_chars=MAX_MESSAGE_LEN, label_visibility="collapsed",
              placeholder="Paste here: a link, an SMS / WhatsApp / email text, or a UPI ID / upi://pay link...")
+def _on_qr():
+    f = st.session_state.get("qr_up")
+    if f is None:
+        return
+    payload, err = decode_qr(f.getvalue())
+    if payload:
+        st.session_state["q_in"] = payload
+        st.session_state["qr_msg"] = ("ok", "QR decoded. The text inside it is in the box above; nothing was opened.")
+    else:
+        st.session_state["qr_msg"] = ("err", err)
+
+
+with st.expander("Scan a QR code (UPI / payment / link) from an image"):
+    st.file_uploader("QR image", type=["png", "jpg", "jpeg"], key="qr_up", on_change=_on_qr, label_visibility="collapsed",
+                     help="The image is decoded in memory and not stored. Only the text inside the QR is analysed.")
+    _m = st.session_state.get("qr_msg")
+    if _m:
+        (st.success if _m[0] == "ok" else st.warning)(_m[1])
 kind = detect_kind(st.session_state.get("q_in", ""))
 if (st.session_state.get("q_in") or "").strip():
     st.markdown(f'<span class="zt-detect">Detected: {KIND_LABEL[kind]}</span>', unsafe_allow_html=True)
@@ -302,6 +321,6 @@ st.markdown(
     '<div class="zt-feat"><div class="zt-ic">🧮</div><h4>Auditable scoring</h4><p>A transparent 0-100 noisy-OR score. Low, Medium and High bands. Low never means "safe".</p></div>'
     '<div class="zt-feat"><div class="zt-ic">🤖</div><h4>AI with guardrails</h4><p>Gemini explains findings (titles only). The opt-in second opinion can only add capped risk backed by quotes verified in your message.</p></div>'
     '<div class="zt-feat"><div class="zt-ic">📄</div><h4>Shareable reports</h4><p>Export a Markdown or JSON report to share with a bank, a family member or the cybercrime portal.</p></div></div>'
-    '<div class="zt-foot">ZeroTrace · open source · 110 automated tests · heuristics can be wrong: verify with your bank or call 1930 if money is at risk.</div>',
+    '<div class="zt-foot">ZeroTrace · open source · 118 automated tests · heuristics can be wrong: verify with your bank or call 1930 if money is at risk.</div>',
     unsafe_allow_html=True,
 )
