@@ -17,18 +17,19 @@ API_VERSION = "1.0"
 
 
 def trust_check(text: str, kind: str | None = None, *, resolve_dns: bool = False, vt_key: str | None = None,
-                gemini_key: str | None = None, ai_opinion: bool = False) -> dict:
+                gemini_key: str | None = None, ai_opinion: bool = False,
+                sb_key: str | None = None, rdap: bool = False) -> dict:
     """Analyse a link, message or UPI input. Returns the full evidence report plus api metadata."""
     kind = kind or detect_kind(text)
     if kind not in ("url", "message", "upi"):
         return {"ok": False, "error": f"Unknown kind '{kind}'", "api_version": API_VERSION}
     if kind == "url":
-        res = run_url_check(text, resolve_dns=resolve_dns, vt_key=vt_key, ai_key=gemini_key)
+        res = run_url_check(text, resolve_dns=resolve_dns, vt_key=vt_key, ai_key=gemini_key, sb_key=sb_key, rdap=rdap)
     elif kind == "upi":
         res = run_upi_check(text, ai_key=gemini_key)
     else:
         res = run_message_check(text, resolve_dns=resolve_dns, vt_key=vt_key, ai_key=gemini_key,
-                                opinion_key=gemini_key if ai_opinion else None)
+                                opinion_key=gemini_key if ai_opinion else None, sb_key=sb_key, rdap=rdap)
     res = dict(res)
     res["api_version"] = API_VERSION
     res["detected_kind"] = kind

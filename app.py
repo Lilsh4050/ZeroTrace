@@ -98,6 +98,7 @@ if "limiter" not in st.session_state:
     st.session_state.limiter = RateLimiter(max_calls=15, window_seconds=600)
 
 VT_KEY = get_secret("VT_API_KEY")
+SB_KEY = get_secret("SB_API_KEY")
 GEMINI_KEY = get_secret("GEMINI_API_KEY")
 GEMINI_MODEL = get_secret("GEMINI_MODEL") or "gemini-2.5-flash"
 
@@ -228,7 +229,7 @@ def run(kind, raw, opinion=False):
     lim = st.session_state.limiter
     if not lim.allow():
         return {"ok": False, "error": f"Rate limit reached for this session. Try again in about {lim.retry_after()} seconds."}
-    kw = dict(resolve_dns=use_dns, vt_key=VT_KEY if use_vt else None,
+    kw = dict(resolve_dns=use_dns, vt_key=VT_KEY if use_vt else None, sb_key=SB_KEY if use_sb else None, rdap=use_rdap,
               ai_key=GEMINI_KEY if use_ai else None, ai_model=GEMINI_MODEL)
     if kind == "upi":
         return attest(run_upi_check(raw, ai_key=kw["ai_key"], ai_model=kw["ai_model"]))
@@ -244,6 +245,10 @@ with st.sidebar:
     use_dns = st.toggle("DNS check (lookup only)", value=True, help="Resolves the domain name. ZeroTrace never connects to the site itself.")
     use_vt = st.toggle("VirusTotal lookup", value=False, disabled=not VT_KEY,
                        help="Sends the URL to VirusTotal to look up an existing report. Needs VT_API_KEY." if VT_KEY else "Not configured (optional).")
+    use_rdap = st.toggle("Domain age (RDAP registry)", value=False,
+                         help="Asks the domain registry when the domain was registered. Sends only the domain name to rdap.org; the link is never opened.")
+    use_sb = st.toggle("Google Safe Browsing", value=False, disabled=not SB_KEY,
+                       help="Sends the URL to Google Safe Browsing to look up known threats. Needs SB_API_KEY." if SB_KEY else "Not configured (optional).")
     use_ai = st.toggle("AI explanation (Gemini)", value=bool(GEMINI_KEY), disabled=not GEMINI_KEY,
                        help="Sends only finding titles + score to Gemini, never your message or URL." if GEMINI_KEY else "Not configured (optional).")
     if GEMINI_KEY and st.button("Test AI connection", key="test_ai"):
@@ -341,6 +346,6 @@ st.markdown(
     '<div class="zt-feat"><div class="zt-ic">🧮</div><h4>Auditable scoring</h4><p>A transparent 0-100 noisy-OR score. Low, Medium and High bands. Low never means "safe".</p></div>'
     '<div class="zt-feat"><div class="zt-ic">🤖</div><h4>AI with guardrails</h4><p>Gemini explains findings (titles only). The opt-in second opinion can only add capped risk backed by quotes verified in your message.</p></div>'
     '<div class="zt-feat"><div class="zt-ic">📄</div><h4>Shareable reports</h4><p>Export a Markdown or JSON report to share with a bank, a family member or the cybercrime portal.</p></div></div>'
-    '<div class="zt-foot">ZeroTrace · open source · 129 automated tests · heuristics can be wrong: verify with your bank or call 1930 if money is at risk.</div>',
+    '<div class="zt-foot">ZeroTrace · open source · 135 automated tests · heuristics can be wrong: verify with your bank or call 1930 if money is at risk.</div>',
     unsafe_allow_html=True,
 )

@@ -6,6 +6,10 @@ ZeroTrace analyses a suspicious **link** or **SMS / email / chat message** and t
 
 ![Result screenshot](docs/shot_url.png)
 
+## Optional registry and reputation checks (opt-in)
+
+Beyond the link's shape, ZeroTrace can ask outside sources, never by opening the link: **domain age** from the domain registry (RDAP via rdap.org; only the domain name is sent) and **Google Safe Browsing** (needs `SB_API_KEY`, free for non-commercial use; the URL is sent to Google). Young domains add risk by age bucket (<7, <30, <90 days); an old domain adds nothing and is labelled inconclusive, since compromised old domains are common. Lookups fail soft: an outage never changes the score. Covered by mocked tests; internal/private addresses are never sent out.
+
 ## Self-hosting and scale
 
 See [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md): runs fully offline (Dockerfile provided, not built in the authoring sandbox), measured ~120 req/s on 2 vCPUs with signed responses, and what production would still need.
@@ -67,7 +71,7 @@ zerotrace/
     report_generator.py     Markdown / JSON export
   utils/validators.py       input validation, IP parsing (SSRF guard)
   utils/helpers.py          indicator factory, safe HTML highlight, rate limiter
-  tests/                    129 pytest tests
+  tests/                    135 pytest tests
 ```
 
 ## Run locally
@@ -94,7 +98,7 @@ Optional keys (copy `.env.example` → `.env`, or use Streamlit secrets):
 python -m pytest -q
 ```
 
-129 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, Hindi/Devanagari, genuine OTP SMS and warning messages), UPI IDs and payment links, scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe or invented AI output, prompt-injection text, model fallback), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
+135 tests cover validators, URL heuristics (valid / invalid / suspicious / SSRF cases), message rules (normal, scam, Hinglish, Hindi/Devanagari, genuine OTP SMS and warning messages), UPI IDs and payment links, scoring, report export, mocked API failures (timeouts, 401/429/500, malformed JSON, unsafe or invented AI output, prompt-injection text, model fallback), and headless UI flows including the rate limiter. The suite uses injected DNS resolvers and mocked HTTP, so it needs no network except one local-resolver test.
 
 ## Deploy (Streamlit Community Cloud, free)
 

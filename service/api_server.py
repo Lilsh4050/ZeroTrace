@@ -27,6 +27,7 @@ class CheckRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=5000, description="A URL, an SMS/WhatsApp text, or a UPI ID / upi:// link")
     kind: str | None = Field(None, pattern="^(url|message|upi)$", description="Optional; auto-detected when omitted")
     resolve_dns: bool = Field(False, description="Optional DNS lookup (the link itself is never opened)")
+    rdap: bool = Field(False, description="Optional registry lookup of the domain's registration date (sends the domain to rdap.org)")
 
 
 @app.get("/v1/health")
@@ -42,7 +43,8 @@ def feed_info():
 @app.post("/v1/check")
 def check(req: CheckRequest):
     res = trust_check(req.text, req.kind, resolve_dns=req.resolve_dns,
-                      vt_key=os.environ.get("VT_API_KEY"), gemini_key=None)
+                      vt_key=os.environ.get("VT_API_KEY"), gemini_key=None,
+                      sb_key=os.environ.get("SB_API_KEY"), rdap=req.rdap)
     if res.get("ok") is False:
         raise HTTPException(status_code=422, detail=res.get("error", "Invalid input"))
     return res
