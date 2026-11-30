@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import json
 import re
+import time
 
 import requests
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
-FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"]
+FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest"]
 
 
 def _err_msg(resp) -> str:
@@ -31,12 +32,15 @@ def _candidates(model: str | None) -> list[str]:
 
 
 def call_gemini(prompt: str, api_key: str | None, model: str | None = None, *, schema: dict | None = None,
-                temperature: float = 0.2, max_tokens: int = 500, http_post=None, timeout: float = 20.0) -> dict:
+                temperature: float = 0.2, max_tokens: int = 500, http_post=None, timeout: float = 12.0, budget: float = 32.0) -> dict:
     if not api_key:
         return {"status": "not_configured", "text": ""}
     post = http_post or requests.post
     last_reason = "unknown"
+    started = time.monotonic()
     for m in _candidates(model):
+        if time.monotonic() - started > budget:
+            break
         gen = {"temperature": temperature, "maxOutputTokens": max_tokens}
         if "2.5" in m and "flash" in m:  # skip hidden 'thinking': much faster, and it cannot eat the output budget
             gen["thinkingConfig"] = {"thinkingBudget": 0}
@@ -52,14 +56,20 @@ def call_gemini(prompt: str, api_key: str | None, model: str | None = None, *, s
                             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
                             json=body, timeout=timeout)
             except requests.exceptions.Timeout:
-                return {"status": "unavailable", "text": "", "reason": "network error or timeout (no reply from Gemini in time)"}
+                last_reason = f"no reply from Gemini in time [model {m}]"
+                code = -1
+                break
             except Exception as e:
-                return {"status": "unavailable", "text": "", "reason": f"network error ({type(e).__name__})"}
+                last_reason = f"network error ({type(e).__name__})"
+                code = -1
+                break
             code = getattr(resp, "status_code", 0)
             if code == 400 and use_schema and attempt == 0:
                 use_schema = False
                 continue
             break
+        if code == -1:  # timeout / network error on this model: try the next one
+            continue
         if code == 404:
             last_reason = f"model '{m}' not found"
             continue

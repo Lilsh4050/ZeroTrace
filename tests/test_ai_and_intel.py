@@ -102,4 +102,4 @@ def test_gemini_503_falls_back_to_next_model():
         return R(200, {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
 
     out = call_gemini("hi", "KEY", "gemini-2.5-flash", http_post=post)
-    assert out["status"] == "ok" and len(seen) == 2 and "gemini-2.5-flash" not in seen[1]
+    assert out["status"] == "ok" and len(seen) == 2 and seen[0] != seen[1]
